@@ -1,0 +1,1389 @@
+<!DOCTYPE html>
+<html lang="lo">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ອານົງເບຍສົດ ແບງຫລວງ</title>
+<style>
+  :root {
+    --primary: #c8973a;
+    --primary-dark: #a07828;
+    --primary-light: #f5e6c8;
+    --dark: #1a1a2e;
+    --dark2: #16213e;
+    --dark3: #0f3460;
+    --surface: #ffffff;
+    --surface2: #faf8f4;
+    --text: #1a1a1a;
+    --text2: #555;
+    --text3: #999;
+    --border: #e8e0d0;
+    --success: #2e7d4f;
+    --danger: #c0392b;
+    --shadow: 0 2px 12px rgba(0,0,0,0.08);
+    --shadow-lg: 0 8px 32px rgba(0,0,0,0.15);
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Noto Sans Lao', 'Noto Sans', 'Segoe UI', sans-serif; background: var(--surface2); color: var(--text); min-height: 100vh; }
+
+  /* === SYNC STATUS BAR === */
+  #syncBar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 99999;
+    background: var(--success); color: #fff;
+    font-size: 12px; padding: 4px 16px;
+    display: flex; align-items: center; justify-content: space-between;
+    transition: background 0.4s;
+  }
+  #syncBar.syncing { background: var(--primary-dark); }
+  #syncBar.error { background: var(--danger); }
+  #syncBar.offline { background: #666; }
+  .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; display: inline-block; margin-right: 6px; animation: pulse 1.5s infinite; }
+  #syncBar.syncing .sync-dot { animation: spin 0.8s linear infinite; background: transparent; border: 2px solid #fff; border-top-color: transparent; border-radius: 50%; width: 10px; height: 10px; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  body { padding-top: 26px; }
+
+  /* === ADMIN PANEL === */
+  #adminPanel { display: none; position: fixed; inset: 0; top: 26px; background: #f0ebe0; z-index: 9999; overflow-y: auto; }
+  #adminPanel.open { display: flex; flex-direction: column; }
+  .admin-header { background: var(--dark); color: #fff; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 10; }
+  .admin-header h1 { font-size: 18px; font-weight: 600; color: var(--primary); }
+  .admin-tabs { display: flex; gap: 4px; background: rgba(255,255,255,0.1); border-radius: var(--radius-sm); padding: 4px; }
+  .admin-tab { padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; transition: all 0.2s; border: none; background: transparent; color: rgba(255,255,255,0.7); }
+  .admin-tab.active { background: var(--primary); color: #fff; font-weight: 600; }
+  .admin-content { flex: 1; padding: 24px; max-width: 1200px; margin: 0 auto; width: 100%; }
+  .admin-section { display: none; }
+  .admin-section.active { display: block; }
+  .admin-card { background: #fff; border-radius: var(--radius); border: 1px solid var(--border); padding: 20px; margin-bottom: 16px; }
+  .admin-card h3 { font-size: 16px; font-weight: 600; margin-bottom: 16px; color: var(--dark); border-bottom: 2px solid var(--primary); padding-bottom: 8px; display: inline-block; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+  .form-group label { font-size: 13px; font-weight: 500; color: var(--text2); }
+  .form-group input, .form-group select, .form-group textarea { padding: 10px 12px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; font-family: inherit; outline: none; transition: border 0.2s; background: var(--surface2); }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--primary); background: #fff; }
+  .btn { padding: 10px 20px; border-radius: var(--radius-sm); border: none; cursor: pointer; font-size: 14px; font-family: inherit; font-weight: 500; transition: all 0.2s; display: inline-flex; align-items: center; gap: 8px; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-dark); }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-danger:hover { opacity: 0.85; }
+  .btn-secondary { background: var(--surface2); border: 1px solid var(--border); color: var(--text); }
+  .btn-secondary:hover { background: var(--border); }
+  .btn-success { background: var(--success); color: #fff; }
+  .btn-sm { padding: 6px 12px; font-size: 12px; }
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+  .stat-card { background: #fff; border-radius: var(--radius); border: 1px solid var(--border); padding: 16px 20px; text-align: center; }
+  .stat-card .stat-num { font-size: 28px; font-weight: 700; color: var(--primary); }
+  .stat-card .stat-label { font-size: 12px; color: var(--text3); margin-top: 4px; }
+  .menu-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  .menu-admin-item { background: #fff; border-radius: var(--radius-sm); border: 1px solid var(--border); padding: 12px; display: flex; gap: 12px; align-items: center; }
+  .menu-admin-item .info { flex: 1; }
+  .menu-admin-item .name { font-size: 14px; font-weight: 600; }
+  .menu-admin-item .cat { font-size: 11px; color: var(--text3); margin-bottom: 2px; }
+  .menu-admin-item .price { font-size: 14px; color: var(--primary); font-weight: 600; }
+  .menu-admin-item .actions { display: flex; gap: 6px; flex-direction: column; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 10px; font-weight: 600; }
+  .badge-available { background: #d4edda; color: var(--success); }
+  .badge-unavailable { background: #f8d7da; color: var(--danger); }
+  .orders-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .orders-table th { background: var(--dark); color: #fff; padding: 10px 12px; text-align: left; font-weight: 500; }
+  .orders-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .orders-table tr:hover td { background: var(--surface2); }
+  .revenue-chart { display: flex; align-items: flex-end; gap: 8px; height: 120px; padding: 10px 0; }
+  .bar { flex: 1; background: var(--primary-light); border-radius: 4px 4px 0 0; position: relative; transition: 0.3s; }
+  .bar:hover { background: var(--primary); }
+  .bar .bar-label { position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%); font-size: 10px; color: var(--text3); white-space: nowrap; }
+  .bar .bar-val { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 600; color: var(--primary-dark); white-space: nowrap; }
+  .lang-btns { display: flex; gap: 4px; }
+  .lang-btn { padding: 4px 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2); background: transparent; color: rgba(255,255,255,0.7); cursor: pointer; font-size: 12px; font-family: inherit; transition: 0.2s; }
+  .lang-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .qr-box { text-align: center; padding: 20px; }
+
+  /* ORDER PULSE ANIMATION */
+  @keyframes orderPulse { 0%{transform:scale(1)} 50%{transform:scale(1.02);box-shadow:0 0 20px rgba(200,151,58,0.4)} 100%{transform:scale(1)} }
+  .order-new { animation: orderPulse 0.6s ease 3; }
+
+  /* === CUSTOMER MENU === */
+  #customerView { min-height: 100vh; }
+  .menu-header { background: var(--dark); padding: 0; position: sticky; top: 26px; z-index: 100; }
+  .header-top { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .shop-logo { width: 52px; height: 52px; border-radius: 50%; border: 2px solid var(--primary); flex-shrink: 0; background: var(--dark3); display: flex; align-items: center; justify-content: center; color: var(--primary); font-size: 22px; font-weight: 700; overflow: hidden; }
+  .shop-logo img { width: 100%; height: 100%; object-fit: cover; }
+  .shop-info { flex: 1; }
+  .shop-name { color: #fff; font-size: 18px; font-weight: 700; }
+  .shop-sub { color: rgba(255,255,255,0.5); font-size: 12px; }
+  .header-actions { display: flex; align-items: center; gap: 8px; }
+  .cart-btn { background: var(--primary); color: #fff; border: none; border-radius: 50px; padding: 10px 18px; cursor: pointer; font-size: 14px; font-family: inherit; font-weight: 600; display: flex; align-items: center; gap: 8px; transition: 0.2s; }
+  .cart-btn:hover { background: var(--primary-dark); transform: translateY(-1px); }
+  .cart-count { background: #fff; color: var(--primary); border-radius: 50%; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; }
+  .category-nav { display: flex; gap: 0; overflow-x: auto; scrollbar-width: none; padding: 0 12px; }
+  .category-nav::-webkit-scrollbar { display: none; }
+  .cat-btn { padding: 10px 16px; background: transparent; border: none; color: rgba(255,255,255,0.6); cursor: pointer; font-size: 13px; font-family: inherit; white-space: nowrap; border-bottom: 2px solid transparent; transition: 0.2s; }
+  .cat-btn.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+  .cat-btn:hover { color: #fff; }
+  .menu-body { padding: 20px; max-width: 900px; margin: 0 auto; }
+  .category-section { margin-bottom: 32px; }
+  .cat-title { font-size: 20px; font-weight: 700; color: var(--dark); margin-bottom: 16px; display: flex; align-items: center; gap: 10px; }
+  .cat-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  .items-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+  .menu-item { background: #fff; border-radius: var(--radius); border: 1px solid var(--border); overflow: hidden; transition: all 0.25s; cursor: pointer; }
+  .menu-item:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); border-color: var(--primary); }
+  .menu-item .item-img { width: 100%; height: 160px; object-fit: cover; background: var(--surface2); position: relative; overflow: hidden; }
+  .menu-item .item-img img { width: 100%; height: 100%; object-fit: cover; }
+  .menu-item .item-img .no-img { display: flex; align-items: center; justify-content: center; height: 100%; font-size: 48px; background: linear-gradient(135deg, #f5e6c8, #e8d4a8); }
+  .item-badge { position: absolute; top: 8px; right: 8px; background: var(--primary); color: #fff; padding: 3px 8px; border-radius: 20px; font-size: 10px; font-weight: 700; }
+  .item-badge.sold-out { background: #666; }
+  .menu-item .item-body { padding: 12px 14px; }
+  .menu-item .item-name { font-size: 15px; font-weight: 600; margin-bottom: 4px; line-height: 1.3; }
+  .menu-item .item-desc { font-size: 12px; color: var(--text3); margin-bottom: 10px; line-height: 1.5; }
+  .item-footer { display: flex; align-items: center; justify-content: space-between; }
+  .item-price { font-size: 18px; font-weight: 700; color: var(--primary); }
+  .item-currency { font-size: 11px; color: var(--text3); }
+  .add-btn { background: var(--primary); color: #fff; border: none; border-radius: 50%; width: 34px; height: 34px; cursor: pointer; font-size: 20px; display: flex; align-items: center; justify-content: center; transition: 0.2s; }
+  .add-btn:hover { background: var(--primary-dark); transform: scale(1.1); }
+  .add-btn:disabled { background: #ccc; cursor: default; transform: none; }
+
+  /* === CART DRAWER === */
+  .cart-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 200; display: none; }
+  .cart-overlay.open { display: block; }
+  .cart-drawer { position: fixed; right: 0; top: 26px; bottom: 0; width: 400px; background: #fff; z-index: 201; display: flex; flex-direction: column; transform: translateX(100%); transition: transform 0.3s ease; }
+  .cart-drawer.open { transform: translateX(0); }
+  .cart-head { padding: 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .cart-head h2 { font-size: 18px; font-weight: 700; }
+  .close-btn { background: var(--surface2); border: none; border-radius: 50%; width: 36px; height: 36px; cursor: pointer; font-size: 18px; display: flex; align-items: center; justify-content: center; }
+  .cart-items { flex: 1; overflow-y: auto; padding: 16px; }
+  .cart-item { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .cart-item .ci-name { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+  .cart-item .ci-price { font-size: 13px; color: var(--primary); font-weight: 600; }
+  .cart-item .ci-ctrl { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+  .cart-item .ci-ctrl button { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; width: 26px; height: 26px; cursor: pointer; font-size: 14px; }
+  .cart-item .ci-ctrl .ci-qty { font-weight: 600; font-size: 14px; min-width: 20px; text-align: center; }
+  .cart-foot { padding: 16px 20px; border-top: 1px solid var(--border); }
+  .cart-total-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .cart-total-val { font-size: 22px; font-weight: 700; color: var(--primary); }
+  .checkout-btn { width: 100%; padding: 14px; background: var(--primary); color: #fff; border: none; border-radius: var(--radius-sm); font-size: 16px; font-family: inherit; font-weight: 700; cursor: pointer; transition: 0.2s; }
+  .checkout-btn:hover { background: var(--primary-dark); }
+  .empty-cart { text-align: center; padding: 40px 20px; color: var(--text3); }
+  .empty-cart .icon { font-size: 48px; margin-bottom: 12px; }
+  .order-summary { background: var(--primary-light); border-radius: var(--radius-sm); padding: 12px 16px; margin: 12px 0; }
+  .order-row { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; }
+  .order-row.total { font-weight: 700; font-size: 15px; border-top: 1px solid var(--primary); margin-top: 6px; padding-top: 8px; color: var(--primary-dark); }
+
+  /* === MODAL === */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 300; display: none; align-items: center; justify-content: center; padding: 20px; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: #fff; border-radius: 16px; width: 100%; max-width: 500px; overflow: hidden; }
+  .modal-img { width: 100%; height: 220px; object-fit: cover; }
+  .modal-img-placeholder { width: 100%; height: 220px; background: linear-gradient(135deg, #f5e6c8, #e8d4a8); display: flex; align-items: center; justify-content: center; font-size: 72px; }
+  .modal-body { padding: 20px; }
+  .modal-name { font-size: 20px; font-weight: 700; margin-bottom: 6px; }
+  .modal-desc { color: var(--text2); font-size: 14px; line-height: 1.6; margin-bottom: 16px; }
+  .modal-price { font-size: 26px; font-weight: 700; color: var(--primary); margin-bottom: 16px; }
+  .modal-footer { display: flex; align-items: center; gap: 12px; }
+  .modal-qty { display: flex; align-items: center; gap: 12px; background: var(--surface2); border-radius: 50px; padding: 6px 16px; }
+  .modal-qty button { background: none; border: none; font-size: 20px; cursor: pointer; color: var(--primary); font-weight: 700; }
+  .modal-qty .qty { font-size: 18px; font-weight: 700; min-width: 24px; text-align: center; }
+  .modal-add { flex: 1; padding: 12px; background: var(--primary); color: #fff; border: none; border-radius: 50px; font-size: 15px; font-family: inherit; font-weight: 700; cursor: pointer; }
+  .modal-add:hover { background: var(--primary-dark); }
+
+  /* === LOGIN === */
+  #loginScreen { position: fixed; inset: 0; top: 26px; background: var(--dark); z-index: 10000; display: none; align-items: center; justify-content: center; }
+  #loginScreen.open { display: flex; }
+  .login-box { background: #fff; border-radius: 16px; padding: 40px; width: 360px; text-align: center; }
+  .login-box h2 { font-size: 22px; font-weight: 700; color: var(--dark); margin-bottom: 8px; }
+  .login-box p { color: var(--text3); font-size: 14px; margin-bottom: 24px; }
+  .login-box input { width: 100%; padding: 12px 16px; border: 2px solid var(--border); border-radius: var(--radius-sm); font-size: 15px; font-family: inherit; outline: none; margin-bottom: 12px; }
+  .login-box input:focus { border-color: var(--primary); }
+  .login-box button { width: 100%; padding: 14px; background: var(--primary); color: #fff; border: none; border-radius: var(--radius-sm); font-size: 16px; font-family: inherit; font-weight: 700; cursor: pointer; margin-bottom: 12px; }
+  .login-err { color: var(--danger); font-size: 13px; }
+
+  /* === TOAST === */
+  .toast { position: fixed; top: 40px; right: 20px; background: var(--dark); color: #fff; padding: 12px 20px; border-radius: var(--radius-sm); font-size: 14px; z-index: 10000; transform: translateX(120%); transition: transform 0.3s; box-shadow: var(--shadow-lg); }
+  .toast.show { transform: translateX(0); }
+
+  .table-num-bar { background: var(--primary-light); border: 1px solid var(--primary); border-radius: var(--radius-sm); padding: 8px 16px; display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .table-num-bar label { font-size: 13px; font-weight: 600; color: var(--primary-dark); }
+  .table-num-bar input { border: 1px solid var(--primary); border-radius: 6px; padding: 4px 10px; font-size: 14px; font-family: inherit; outline: none; width: 80px; }
+  .separator { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+  .flex-between { display: flex; justify-content: space-between; align-items: center; }
+  input[type="file"] { display: none; }
+  .upload-btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border: 2px dashed var(--primary); border-radius: var(--radius-sm); cursor: pointer; color: var(--primary); font-size: 14px; font-weight: 500; transition: 0.2s; }
+  .upload-btn:hover { background: var(--primary-light); }
+  .img-preview { width: 80px; height: 80px; border-radius: 8px; object-fit: cover; border: 2px solid var(--border); margin-top: 8px; }
+  .logo-preview { width: 100px; height: 100px; border-radius: 50%; object-fit: cover; border: 3px solid var(--primary); margin-top: 8px; }
+
+  /* MOBILE BOTTOM NAV */
+  .mobile-bottom-nav { display: none; position: fixed; bottom: 0; left: 0; right: 0; background: var(--dark); border-top: 1px solid rgba(255,255,255,0.1); z-index: 150; padding: 6px 0; padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }
+  .mobile-nav-inner { display: flex; justify-content: space-around; align-items: center; }
+  .mobile-nav-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; background: none; border: none; color: rgba(255,255,255,0.55); cursor: pointer; font-family: inherit; padding: 4px 2px; transition: 0.2s; }
+  .mobile-nav-btn.active { color: var(--primary); }
+  .mobile-nav-btn .mnb-icon { font-size: 20px; }
+  .mobile-nav-btn .mnb-label { font-size: 9px; font-weight: 600; }
+  .mobile-nav-cart-badge { position: relative; display: inline-block; }
+  .mobile-nav-cart-badge .badge-dot { position: absolute; top: -4px; right: -6px; background: var(--primary); color: #fff; border-radius: 50%; width: 16px; height: 16px; font-size: 9px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+
+  /* NOTIFICATION ALERT */
+  @keyframes slideInRight { from{transform:translateX(120%);opacity:0} to{transform:translateX(0);opacity:1} }
+  @keyframes slideInUp { from{transform:translateY(100%);opacity:0} to{transform:translateY(0);opacity:1} }
+
+  @media (max-width: 600px) {
+    .items-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .stats-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .form-row { grid-template-columns: 1fr; }
+    .menu-list { grid-template-columns: 1fr; }
+    .cart-drawer { width: 100%; border-radius: 20px 20px 0 0; top: auto; }
+    .header-top { padding: 8px 12px; gap: 8px; }
+    .shop-logo { width: 40px; height: 40px; font-size: 18px; }
+    .shop-name { font-size: 14px; }
+    .shop-sub { display: none; }
+    .lang-btns { display: none; }
+    .cart-btn { padding: 8px 12px; font-size: 13px; }
+    .category-nav { padding: 0 8px; }
+    .cat-btn { padding: 8px 10px; font-size: 12px; }
+    .menu-body { padding: 10px 10px 90px 10px; }
+    .cat-title { font-size: 16px; margin-bottom: 10px; }
+    .menu-item .item-img { height: 120px; }
+    .menu-item .item-body { padding: 8px 10px; }
+    .menu-item .item-name { font-size: 13px; }
+    .menu-item .item-desc { display: none; }
+    .item-price { font-size: 15px; }
+    .add-btn { width: 30px; height: 30px; font-size: 18px; }
+    .modal { border-radius: 20px 20px 0 0; position: fixed; bottom: 0; left: 0; right: 0; max-width: 100%; margin: 0; }
+    .modal-overlay { align-items: flex-end; padding: 0; }
+    .admin-header { flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px 16px; }
+    .admin-tabs { overflow-x: auto; scrollbar-width: none; width: 100%; }
+    .admin-tabs::-webkit-scrollbar { display: none; }
+    .admin-tab { padding: 5px 10px; font-size: 11px; white-space: nowrap; }
+    .admin-content { padding: 12px; }
+    .admin-card { padding: 14px; }
+    .orders-table { font-size: 11px; }
+    .orders-table th, .orders-table td { padding: 6px 6px; }
+    .mobile-bottom-nav { display: block; }
+    .lang-btns { display: flex; }
+    .login-box { width: 90%; padding: 28px 20px; }
+    .btn { min-height: 40px; }
+    .btn-sm { min-height: 34px; }
+    #adminPanel { top: 26px; }
+  }
+  @supports (padding-bottom: env(safe-area-inset-bottom)) {
+    .menu-body { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+    .cart-drawer { padding-bottom: env(safe-area-inset-bottom); }
+  }
+  .print-area { display: none; }
+  @media print { body > *:not(.print-area) { display: none !important; } .print-area { display: block !important; } }
+
+  /* REALTIME INDICATOR */
+  .live-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--success); font-weight: 600; }
+  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); animation: pulse 1.2s infinite; }
+
+  /* NEW ORDER ROW HIGHLIGHT */
+  .order-row-new td { background: #fffbe6 !important; }
+</style>
+</head>
+<body>
+
+<!-- SYNC STATUS BAR -->
+<div id="syncBar">
+  <span><span class="sync-dot"></span><span id="syncStatus">🔴 ກຳລັງເຊື່ອມຕໍ່...</span></span>
+  <span id="syncTime" style="font-size:11px;opacity:0.7"></span>
+</div>
+
+<!-- LOGIN SCREEN -->
+<div id="loginScreen">
+  <div class="login-box">
+    <div style="font-size:40px;margin-bottom:12px">🍺</div>
+    <h2>ເຂົ້າລະບົບຫລັງບ້ານ</h2>
+    <p>Admin Panel - ອານົງເບຍສົດ</p>
+    <input type="text" id="loginUser" placeholder="Username" />
+    <input type="password" id="loginPass" placeholder="Password" />
+    <button onclick="doLogin()">ເຂົ້າລະບົບ / Login</button>
+    <button onclick="closeLogin()" style="background:var(--surface2);color:var(--text);border:1px solid var(--border)">ກັບໄປໜ້າເມນູ</button>
+    <p class="login-err" id="loginErr"></p>
+    <p style="font-size:11px;color:var(--text3);margin-top:12px">Default: admin / admin123</p>
+  </div>
+</div>
+
+<!-- ADMIN PANEL -->
+<div id="adminPanel">
+  <div class="admin-header">
+    <h1>🍺 ອານົງເບຍສົດ - Admin <span class="live-badge"><span class="live-dot"></span>LIVE</span></h1>
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <div class="admin-tabs" id="adminTabs">
+        <button class="admin-tab active" onclick="showAdminTab('dashboard')">📊 Dashboard</button>
+        <button class="admin-tab" onclick="showAdminTab('menu')">🍽️ ເມນູ</button>
+        <button class="admin-tab" onclick="showAdminTab('orders')">📋 ອໍເດີ <span id="pendingBadge" style="display:none;background:var(--danger);color:#fff;border-radius:50%;padding:1px 6px;font-size:10px"></span></button>
+        <button class="admin-tab" onclick="showAdminTab('finance')">💰 ການເງິນ</button>
+        <button class="admin-tab" onclick="showAdminTab('settings')">⚙️ ຕັ້ງຄ່າ</button>
+        <button class="admin-tab" onclick="showAdminTab('qr')">📱 QR</button>
+      </div>
+      <div class="lang-btns">
+        <button class="lang-btn active" onclick="setLang('lo')">ລາວ</button>
+        <button class="lang-btn" onclick="setLang('en')">EN</button>
+        <button class="lang-btn" onclick="setLang('zh')">中文</button>
+      </div>
+      <button class="btn btn-secondary btn-sm" onclick="closeAdmin()">← ໜ້າເມນູ</button>
+      <button class="btn btn-danger btn-sm" onclick="logout()">ອອກ</button>
+    </div>
+  </div>
+
+  <div class="admin-content">
+    <!-- DASHBOARD -->
+    <div id="tab-dashboard" class="admin-section active">
+      <div class="admin-card" style="margin-bottom:12px;background:linear-gradient(135deg,#1a1a2e,#0f3460);color:#fff;border:none">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+          <div>
+            <div style="font-size:13px;opacity:0.7;margin-bottom:4px">🔄 ສະຖານະ Sync ຂໍ້ມູນ</div>
+            <div id="dashSyncStatus" style="font-size:15px;font-weight:700;color:var(--primary)">ກຳລັງໂຫລດ...</div>
+          </div>
+          <button onclick="forcePush()" class="btn btn-primary btn-sm">☁ Push ຂໍ້ມູນດຽວນີ້</button>
+        </div>
+      </div>
+      <div class="stats-grid" id="dashStats"></div>
+      <div class="admin-card">
+        <h3>📈 ລາຍໄດ້ 7 ວັນ</h3>
+        <div class="revenue-chart" id="revenueChart"></div>
+        <div style="height:30px"></div>
+      </div>
+      <div class="admin-card">
+        <h3>🧾 ອໍເດີລ່າສຸດ</h3>
+        <div id="recentOrdersTable"></div>
+      </div>
+    </div>
+
+    <!-- MENU -->
+    <div id="tab-menu" class="admin-section">
+      <div class="admin-card">
+        <div class="flex-between" style="margin-bottom:16px">
+          <h3>➕ ເພີ່ມ/ແກ້ໄຂເມນູ</h3>
+          <button class="btn btn-secondary btn-sm" onclick="clearMenuForm()">+ ໃໝ່</button>
+        </div>
+        <input type="hidden" id="editMenuId">
+        <div class="form-row">
+          <div class="form-group"><label>ຊື່ (ລາວ)</label><input id="mNameLo" placeholder="ຊື່ເມນູ" /></div>
+          <div class="form-group"><label>Name (EN)</label><input id="mNameEn" placeholder="Menu Name" /></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>名称 (中文)</label><input id="mNameZh" placeholder="菜单名称" /></div>
+          <div class="form-group"><label>ໝວດ / Category</label>
+            <select id="mCategory">
+              <option value="beer">🍺 ເບຍ</option><option value="food">🍖 ອາຫານ</option>
+              <option value="snack">🍿 ຂອງຫວ່ານ</option><option value="softdrink">🥤 ເຄື່ອງດື່ມ</option>
+              <option value="whiskey">🥃 ວິສກີ</option><option value="special">⭐ ພິເສດ</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>ລາຄາ (ກີບ)</label><input id="mPrice" type="number" placeholder="0" /></div>
+          <div class="form-group"><label>ສະຖານະ</label>
+            <select id="mStatus"><option value="available">✅ ມີ</option><option value="unavailable">❌ ໝົດ</option></select>
+          </div>
+        </div>
+        <div class="form-group"><label>ລາຍລະອຽດ (ລາວ)</label><textarea id="mDescLo" rows="2"></textarea></div>
+        <div class="form-row">
+          <div class="form-group"><label>Description (EN)</label><textarea id="mDescEn" rows="2"></textarea></div>
+          <div class="form-group"><label>描述 (中文)</label><textarea id="mDescZh" rows="2"></textarea></div>
+        </div>
+        <div class="form-group">
+          <label>ຮູບພາບ</label>
+          <div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap">
+            <label class="upload-btn" for="mImgFile">📷 ເລືອກຮູບ</label>
+            <input type="file" id="mImgFile" accept="image/*" onchange="previewMenuImg(this)" />
+            <div><img id="mImgPreview" class="img-preview" src="" alt="" style="display:none" /></div>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px">
+          <button class="btn btn-primary" onclick="saveMenu()">💾 ບັນທຶກ</button>
+          <button class="btn btn-secondary" onclick="clearMenuForm()">🗑 ລ້າງ</button>
+        </div>
+      </div>
+      <div class="admin-card">
+        <div class="flex-between" style="margin-bottom:12px">
+          <h3>📋 ເມນູທັງໝົດ</h3>
+          <input id="menuSearch" placeholder="🔍 ຄົ້ນຫາ..." style="padding:6px 12px;border:1px solid var(--border);border-radius:6px;font-size:13px;outline:none;width:200px" oninput="renderAdminMenu()" />
+        </div>
+        <div class="menu-list" id="adminMenuList"></div>
+      </div>
+    </div>
+
+    <!-- ORDERS -->
+    <div id="tab-orders" class="admin-section">
+      <div class="admin-card">
+        <div class="flex-between" style="margin-bottom:12px">
+          <h3>📋 ລາຍການອໍເດີ <span class="live-badge"><span class="live-dot"></span>Live</span></h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <select id="orderFilter" onchange="renderOrdersAdmin()" style="padding:6px 12px;border:1px solid var(--border);border-radius:6px;font-size:13px;outline:none;">
+              <option value="all">ທັງໝົດ</option><option value="pending">ລໍຖ້າ</option><option value="done">ສຳເລັດ</option>
+            </select>
+            <button class="btn btn-secondary btn-sm" onclick="printAllOrders()">🖨 ພິມ</button>
+            <button class="btn btn-danger btn-sm" onclick="if(confirm('ລ້າງໝົດ?'))clearAllOrders()">🗑 ລ້າງ</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto">
+          <table class="orders-table">
+            <thead><tr><th>#</th><th>ໂຕ໊ະ</th><th>ລາຍການ</th><th>ຍອດ</th><th>ເວລາ</th><th>ສະຖານະ</th><th>ຈັດການ</th></tr></thead>
+            <tbody id="ordersBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- FINANCE -->
+    <div id="tab-finance" class="admin-section">
+      <div class="stats-grid" id="financeStats"></div>
+      <div class="admin-card">
+        <h3>💰 ບັນທຶກລາຍຮັບ-ລາຍຈ່າຍ</h3>
+        <div class="form-row">
+          <div class="form-group"><label>ປະເພດ</label>
+            <select id="finType"><option value="income">💚 ລາຍຮັບ</option><option value="expense">🔴 ລາຍຈ່າຍ</option></select>
+          </div>
+          <div class="form-group"><label>ຈຳນວນ (ກີບ)</label><input id="finAmount" type="number" placeholder="0" /></div>
+        </div>
+        <div class="form-group"><label>ລາຍລະອຽດ</label><input id="finDesc" placeholder="ລາຍລະອຽດ..." /></div>
+        <button class="btn btn-primary" onclick="addFinance()">➕ ບັນທຶກ</button>
+      </div>
+      <div class="admin-card">
+        <div class="flex-between" style="margin-bottom:12px">
+          <h3>📊 ລາຍງານ</h3>
+          <button class="btn btn-secondary btn-sm" onclick="exportData()">📤 Export</button>
+        </div>
+        <div style="overflow-x:auto">
+          <table class="orders-table">
+            <thead><tr><th>ວັນທີ</th><th>ປະເພດ</th><th>ລາຍລະອຽດ</th><th>ຈຳນວນ</th></tr></thead>
+            <tbody id="financeBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div id="tab-settings" class="admin-section">
+      <div class="admin-card">
+        <h3>🏪 ຂໍ້ມູນຮ້ານ</h3>
+        <div class="form-row">
+          <div class="form-group"><label>ຊື່ຮ້ານ (ລາວ)</label><input id="sNameLo" /></div>
+          <div class="form-group"><label>Shop Name (EN)</label><input id="sNameEn" /></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>店名 (中文)</label><input id="sNameZh" /></div>
+          <div class="form-group"><label>ເບີໂທ</label><input id="sPhone" /></div>
+        </div>
+        <div class="form-group"><label>ທີ່ຢູ່</label><input id="sAddress" /></div>
+        <div class="form-group">
+          <label>ໂລໂກ້ຮ້ານ</label>
+          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+            <label class="upload-btn" for="logoFile">🖼 ເລືອກໂລໂກ້</label>
+            <input type="file" id="logoFile" accept="image/*" onchange="uploadLogo(this)" />
+            <img id="logoPreview" class="logo-preview" src="" alt="" style="display:none" />
+            <div id="logoPlaceholder" style="width:100px;height:100px;border-radius:50%;background:var(--primary);display:flex;align-items:center;justify-content:center;color:#fff;font-size:32px;border:3px solid var(--primary)">🍺</div>
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="saveSettings()">💾 ບັນທຶກ</button>
+      </div>
+      <div class="admin-card">
+        <h3>🔒 ປ່ຽນລະຫັດ</h3>
+        <div class="form-row">
+          <div class="form-group"><label>Username ໃໝ່</label><input id="newUser" /></div>
+          <div class="form-group"><label>Password ໃໝ່</label><input type="password" id="newPass" /></div>
+        </div>
+        <button class="btn btn-primary" onclick="changePassword()">🔒 ປ່ຽນ</button>
+      </div>
+      <div class="admin-card">
+        <h3>🗑 ຈັດການຂໍ້ມູນ</h3>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn btn-danger btn-sm" onclick="if(confirm('ລ້າງອໍເດີ?'))clearAllOrders()">ລ້າງອໍເດີ</button>
+          <button class="btn btn-danger btn-sm" onclick="if(confirm('ລ້າງການເງິນ?'))clearFinance()">ລ້າງການເງິນ</button>
+          <button class="btn btn-secondary btn-sm" onclick="exportData()">📤 Export JSON</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- QR -->
+    <div id="tab-qr" class="admin-section">
+      <div class="admin-card">
+        <h3>📱 QR Code ເມນູ</h3>
+        <p style="color:var(--text2);font-size:13px;margin-bottom:16px">ທຸກ device ທີ່ສະແກນ QR ຈະໃຊ້ຂໍ້ມູນດຽວກັນ Real-time ✅</p>
+        <div class="qr-box"><canvas id="qrCanvas"></canvas><p style="margin-top:12px;font-size:13px;color:var(--text2)" id="qrUrl"></p></div>
+        <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn btn-primary" onclick="downloadQR()">⬇ ດາວໂຫລດ QR</button>
+          <button class="btn btn-secondary" onclick="shareQR()">📤 ແຊ URL</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CUSTOMER VIEW -->
+<div id="customerView">
+  <div class="menu-header">
+    <div class="header-top">
+      <div class="shop-logo" id="shopLogoDisplay">🍺</div>
+      <div class="shop-info">
+        <div class="shop-name" id="shopNameDisplay">ອານົງເບຍສົດ</div>
+        <div class="shop-sub" id="shopSubDisplay">📍 ແບງຫລວງ, ວຽງຈັນ</div>
+      </div>
+      <div class="header-actions">
+        <div class="lang-btns">
+          <button class="lang-btn active" style="color:#fff" onclick="setLang('lo')">ລາວ</button>
+          <button class="lang-btn" style="color:#fff" onclick="setLang('en')">EN</button>
+          <button class="lang-btn" style="color:#fff" onclick="setLang('zh')">中文</button>
+        </div>
+        <button class="cart-btn" onclick="openCart()">🛒 <span class="cart-count" id="cartCount">0</span></button>
+        <button class="btn btn-secondary btn-sm" onclick="openLogin()" style="font-size:11px">⚙ Admin</button>
+      </div>
+    </div>
+    <div class="category-nav" id="categoryNav"></div>
+  </div>
+  <div class="menu-body">
+    <div class="table-num-bar">
+      <label id="tableLabel">🪑 ໝາຍເລກໂຕ໊ະ:</label>
+      <input id="tableNumber" type="text" placeholder="01" value="01" />
+    </div>
+    <div id="menuContent"></div>
+  </div>
+</div>
+
+<!-- CART -->
+<div class="cart-overlay" id="cartOverlay" onclick="closeCart()"></div>
+<div class="cart-drawer" id="cartDrawer">
+  <div class="cart-head"><h2 id="cartTitle">🛒 ລາຍການສັ່ງ</h2><button class="close-btn" onclick="closeCart()">✕</button></div>
+  <div class="cart-items" id="cartItems"></div>
+  <div class="cart-foot" id="cartFoot"></div>
+</div>
+
+<!-- ITEM MODAL -->
+<div class="modal-overlay" id="itemModal" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div id="modalImgArea"></div>
+    <div class="modal-body">
+      <div class="modal-name" id="modalName"></div>
+      <div class="modal-desc" id="modalDesc"></div>
+      <div class="modal-price" id="modalPrice"></div>
+      <div class="modal-footer">
+        <div class="modal-qty">
+          <button onclick="modalQtyChange(-1)">−</button>
+          <span class="qty" id="modalQtyNum">1</span>
+          <button onclick="modalQtyChange(1)">+</button>
+        </div>
+        <button class="modal-add" id="modalAddBtn" onclick="addFromModal()">➕ ເພີ່ມໃສ່ກະຕ່າ</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="print-area" id="printArea"></div>
+
+<!-- Mobile Bottom Nav -->
+<div class="mobile-bottom-nav" id="mobileBottomNav">
+  <div class="mobile-nav-inner">
+    <button class="mobile-nav-btn active" id="mnbMenu" onclick="window.scrollTo({top:0,behavior:'smooth'})">
+      <span class="mnb-icon">🍽</span><span class="mnb-label">ເມນູ</span>
+    </button>
+    <button class="mobile-nav-btn" id="mnbCart" onclick="openCart()">
+      <span class="mnb-icon"><span class="mobile-nav-cart-badge">🛒<span class="badge-dot" id="mobileCartBadge">0</span></span></span>
+      <span class="mnb-label">ກະຕ່າ</span>
+    </button>
+    <button class="mobile-nav-btn" id="mnbOrders" onclick="openMyOrders()">
+      <span class="mnb-icon">📋</span><span class="mnb-label">ລາຍການ</span>
+    </button>
+    <button class="mobile-nav-btn" onclick="cycleLang()">
+      <span class="mnb-icon">🌐</span><span class="mnb-label" id="mnbLangLabel">ລາວ</span>
+    </button>
+    <button class="mobile-nav-btn" onclick="openLogin()">
+      <span class="mnb-icon">⚙</span><span class="mnb-label">Admin</span>
+    </button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<script>
+// ============================================================
+// CLOUD STORAGE via Anthropic API
+// Uses a shared "memory" key stored remotely so ALL devices
+// that open this page share the same live data
+// ============================================================
+
+const STORE_KEY = 'anong_beerbar_v1';
+const SYNC_INTERVAL = 3000; // poll every 3s
+let lastPushHash = '';
+let syncTimer = null;
+let isSyncing = false;
+let isOnline = true;
+
+// We store DB as JSON in a "conversation" with Claude that acts as persistent KV store
+// Using the artifacts storage API (window.storage) for cross-device shared state
+async function cloudGet() {
+  try {
+    const result = await window.storage.get(STORE_KEY, true); // shared=true
+    if (result && result.value) return JSON.parse(result.value);
+  } catch(e) {}
+  return null;
+}
+
+async function cloudSet(data) {
+  try {
+    const result = await window.storage.set(STORE_KEY, JSON.stringify(data), true); // shared=true
+    return !!result;
+  } catch(e) { return false; }
+}
+
+function hashObj(obj) {
+  const s = JSON.stringify(obj);
+  let h = 0;
+  for (let i = 0; i < s.length; i++) { h = (Math.imul(31, h) + s.charCodeAt(i)) | 0; }
+  return h.toString(36);
+}
+
+// ============================================================
+// LOCAL DB (in-memory, synced with cloud)
+// ============================================================
+let DB = {
+  settings: {
+    nameLo:'ອານົງເບຍສົດ ແບງຫລວງ', nameEn:'Anong Fresh Beer Beng Luang', nameZh:'阿侬鲜啤 奔銮',
+    phone:'020 xxxx xxxx', address:'ແບງຫລວງ, ວຽງຈັນ', logo:'',
+    username:'admin', password:'admin123', lang:'lo'
+  },
+  menu: [
+    {id:1,nameLo:'ເບຍລາວ ກ່ານ',nameEn:'Beerlao Can',nameZh:'老挝啤酒罐装',category:'beer',price:15000,descLo:'ເບຍລາວ ກ່ານ ເຢັນໆ',descEn:'Cold Beerlao can',descZh:'清凉老挝啤酒罐',img:'',status:'available'},
+    {id:2,nameLo:'ເບຍລາວ ຂວດ',nameEn:'Beerlao Bottle',nameZh:'老挝啤酒瓶装',category:'beer',price:15000,descLo:'ເບຍລາວ ຂວດ ຄລາສສິກ',descEn:'Classic Beerlao bottle',descZh:'经典老挝啤酒瓶',img:'',status:'available'},
+    {id:3,nameLo:'ເບຍດຳ',nameEn:'Dark Beer',nameZh:'黑啤',category:'beer',price:18000,descLo:'ເບຍດຳ ລົດຊາດໜັກ',descEn:'Rich dark beer',descZh:'浓郁黑啤',img:'',status:'available'},
+    {id:4,nameLo:'ໄກ່ທອດ',nameEn:'Fried Chicken',nameZh:'炸鸡',category:'food',price:45000,descLo:'ໄກ່ທອດກອບ',descEn:'Crispy fried chicken',descZh:'香脆炸鸡',img:'',status:'available'},
+    {id:5,nameLo:'ປາທອດ',nameEn:'Fried Fish',nameZh:'炸鱼',category:'food',price:55000,descLo:'ປາທອດ ກອບ',descEn:'Crispy fried fish',descZh:'香脆炸鱼',img:'',status:'available'},
+    {id:6,nameLo:'ໝາກໄມ້ລວມ',nameEn:'Mixed Fruits',nameZh:'水果拼盘',category:'snack',price:35000,descLo:'ໝາກໄມ້ສົດລວມ',descEn:'Fresh mixed fruits',descZh:'新鲜水果拼盘',img:'',status:'available'},
+    {id:7,nameLo:'ກ້ວຍທອດ',nameEn:'Banana Fritters',nameZh:'炸香蕉',category:'snack',price:20000,descLo:'ກ້ວຍທອດ ຫວານ ກອບ',descEn:'Sweet crispy banana',descZh:'香甜炸香蕉',img:'',status:'available'},
+    {id:8,nameLo:'ໂຄ້ກ',nameEn:'Coca Cola',nameZh:'可口可乐',category:'softdrink',price:10000,descLo:'ໂຄ້ກ ເຢັນໆ',descEn:'Cold Coca Cola',descZh:'冰镇可口可乐',img:'',status:'available'},
+    {id:9,nameLo:'ນ້ຳໝາກໄຮ',nameEn:'Watermelon Juice',nameZh:'西瓜汁',category:'softdrink',price:15000,descLo:'ນ້ຳໝາກໄຮ ສົດ',descEn:'Fresh watermelon juice',descZh:'新鲜西瓜汁',img:'',status:'available'},
+    {id:10,nameLo:'ວິສກີ ດ່ານ',nameEn:'Whiskey Bottle',nameZh:'威士忌',category:'whiskey',price:150000,descLo:'ວິສກີ ດ່ານ ນຳເຂົ້າ',descEn:'Imported whiskey',descZh:'进口威士忌',img:'',status:'available'},
+    {id:11,nameLo:'ເຊດ VIP',nameEn:'VIP Set',nameZh:'VIP套餐',category:'special',price:350000,descLo:'ເຊດ VIP ເບຍ+ອາຫານ+ຜົນໄມ້',descEn:'VIP Set: Beer+Food+Fruits',descZh:'VIP套餐：啤酒+美食+水果',img:'',status:'available'},
+    {id:12,nameLo:'ໄຂ່ທອດ',nameEn:'Fried Egg',nameZh:'煎蛋',category:'food',price:10000,descLo:'ໄຂ່ທອດ ທຽມ',descEn:'Fried egg with garlic',descZh:'蒜香煎蛋',img:'',status:'available'},
+  ],
+  orders: [],
+  finance: [],
+  nextMenuId: 13,
+  nextOrderId: 1,
+  nextFinanceId: 1
+};
+
+let knownOrderIds = new Set();
+
+async function initDB() {
+  setSyncStatus('syncing', 'ກຳລັງໂຫລດຂໍ້ມູນ...');
+  try {
+    const cloud = await cloudGet();
+    if (cloud) {
+      // Merge: cloud is authoritative
+      DB = cloud;
+      // Ensure defaults
+      if (!DB.settings.username) DB.settings.username = 'admin';
+      if (!DB.settings.password) DB.settings.password = 'admin123';
+    } else {
+      // First time: push defaults
+      await cloudSet(DB);
+    }
+    DB.orders.forEach(o => knownOrderIds.add(o.id));
+    lastPushHash = hashObj(DB);
+    setSyncStatus('ok', '✅ ເຊື່ອມຕໍ່ສຳເລັດ - Real-time sync ເປີດໃຊ້ງານ');
+    renderCustomerMenu();
+    updateShopDisplay();
+    updateCartCount();
+  } catch(e) {
+    setSyncStatus('error', '❌ ເຊື່ອມຕໍ່ບໍ່ສຳເລັດ - ໃຊ້ຂໍ້ມູນ local');
+    renderCustomerMenu();
+    updateShopDisplay();
+  }
+  startPolling();
+}
+
+async function pushDB() {
+  const h = hashObj(DB);
+  if (h === lastPushHash) return true; // no changes
+  isSyncing = true;
+  setSyncStatus('syncing', 'ກຳລັງ sync...');
+  const ok = await cloudSet(DB);
+  if (ok) {
+    lastPushHash = h;
+    setSyncStatus('ok', '✅ Sync ສຳເລັດ · ' + new Date().toLocaleTimeString('lo'));
+  } else {
+    setSyncStatus('error', '⚠️ Sync ລົ້ມເຫລວ - ກຳລັງລອງໃໝ່');
+  }
+  isSyncing = false;
+  return ok;
+}
+
+async function pullDB() {
+  try {
+    const cloud = await cloudGet();
+    if (!cloud) return;
+    const cloudHash = hashObj(cloud);
+    if (cloudHash === lastPushHash) return; // no remote changes
+    
+    // Check for new orders
+    const newOrders = cloud.orders.filter(o => !knownOrderIds.has(o.id));
+    
+    // Merge: preserve local cart session but update DB
+    DB = cloud;
+    DB.orders.forEach(o => knownOrderIds.add(o.id));
+    lastPushHash = cloudHash;
+    
+    // Notify admin if new orders arrived
+    if (newOrders.length > 0 && document.getElementById('adminPanel').classList.contains('open')) {
+      newOrders.forEach(o => showAdminNewOrderAlert(o));
+      renderDashboard();
+      renderOrdersAdmin();
+    }
+    updatePendingBadge();
+    
+    // Update customer menu if in customer view
+    if (!document.getElementById('adminPanel').classList.contains('open')) {
+      renderCustomerMenu();
+      updateShopDisplay();
+    }
+    setSyncStatus('ok', '✅ อัปเดตแล้ว · ' + new Date().toLocaleTimeString('lo'));
+  } catch(e) {}
+}
+
+function startPolling() {
+  if (syncTimer) clearInterval(syncTimer);
+  syncTimer = setInterval(pullDB, SYNC_INTERVAL);
+}
+
+function setSyncStatus(type, msg) {
+  const bar = document.getElementById('syncBar');
+  const status = document.getElementById('syncStatus');
+  bar.className = '';
+  if (type === 'syncing') bar.classList.add('syncing');
+  else if (type === 'error') bar.classList.add('error');
+  else if (type === 'offline') bar.classList.add('offline');
+  status.textContent = msg;
+  document.getElementById('syncTime').textContent = new Date().toLocaleTimeString('lo');
+  
+  // Update dashboard sync status if open
+  const dashSync = document.getElementById('dashSyncStatus');
+  if (dashSync) dashSync.textContent = msg;
+}
+
+async function forcePush() {
+  lastPushHash = ''; // force push
+  await pushDB();
+  showToast('☁ Push ສຳເລັດ');
+}
+
+function updatePendingBadge() {
+  const p = DB.orders.filter(o => o.status === 'pending').length;
+  const badge = document.getElementById('pendingBadge');
+  if (badge) {
+    if (p > 0) { badge.textContent = p; badge.style.display = 'inline'; }
+    else badge.style.display = 'none';
+  }
+}
+
+// ============================================================
+// LANGUAGE
+// ============================================================
+let currentLang = 'lo';
+const T = {
+  lo: { cartTitle:'🛒 ລາຍການສັ່ງ', checkout:'✅ ຢືນຢັນການສັ່ງ', total:'ຍອດລວມ', tableLabel:'🪑 ໝາຍເລກໂຕ໊ະ:', addCart:'➕ ເພີ່ມໃສ່ກະຕ່າ', emptyCart:'ບໍ່ມີລາຍການ', ordered:'ສັ່ງສຳເລັດ!', currency:'ກີບ',
+    cats:{beer:'🍺 ເບຍ',food:'🍖 ອາຫານ',snack:'🍿 ຂອງຫວ່ານ',softdrink:'🥤 ເຄື່ອງດື່ມ',whiskey:'🥃 ວິສກີ',special:'⭐ ພິເສດ'} },
+  en: { cartTitle:'🛒 My Order', checkout:'✅ Place Order', total:'Total', tableLabel:'🪑 Table No:', addCart:'➕ Add to Cart', emptyCart:'Cart is empty', ordered:'Order placed!', currency:'LAK',
+    cats:{beer:'🍺 Beer',food:'🍖 Food',snack:'🍿 Snack',softdrink:'🥤 Soft Drink',whiskey:'🥃 Whiskey',special:'⭐ Special'} },
+  zh: { cartTitle:'🛒 我的订单', checkout:'✅ 确认下单', total:'总计', tableLabel:'🪑 桌号:', addCart:'➕ 加入购物车', emptyCart:'购物车为空', ordered:'下单成功！', currency:'基普',
+    cats:{beer:'🍺 啤酒',food:'🍖 美食',snack:'🍿 小吃',softdrink:'🥤 软饮',whiskey:'🥃 威士忌',special:'⭐ 特别套餐'} }
+};
+function t(k){return(T[currentLang]||T.lo)[k]||k;}
+function catName(c){return((T[currentLang]||T.lo).cats||{})[c]||c;}
+function menuName(m){return({lo:m.nameLo,en:m.nameEn,zh:m.nameZh}[currentLang]||m.nameLo);}
+function menuDesc(m){return({lo:m.descLo,en:m.descEn,zh:m.descZh}[currentLang]||m.descLo);}
+const langNames = ['ລາວ','EN','中文'];
+let langIdx = 0;
+function cycleLang(){ langIdx=(langIdx+1)%3; setLang(['lo','en','zh'][langIdx]); document.getElementById('mnbLangLabel').textContent=langNames[langIdx]; }
+function setLang(l){
+  currentLang=l;
+  document.querySelectorAll('.lang-btn').forEach(b=>b.classList.toggle('active',b.textContent.trim()===({lo:'ລາວ',en:'EN',zh:'中文'}[l])));
+  renderCustomerMenu(); renderCart(); updateShopDisplay();
+}
+
+// ============================================================
+// AUTH
+// ============================================================
+let isLoggedIn = false;
+function openLogin(){ document.getElementById('loginScreen').classList.add('open'); }
+function closeLogin(){ document.getElementById('loginScreen').classList.remove('open'); }
+function doLogin(){
+  const u=document.getElementById('loginUser').value.trim();
+  const p=document.getElementById('loginPass').value;
+  if(u===DB.settings.username&&p===DB.settings.password){
+    isLoggedIn=true; closeLogin(); openAdmin();
+    document.getElementById('loginErr').textContent='';
+  } else { document.getElementById('loginErr').textContent='❌ Username/Password ຜິດ!'; }
+}
+document.getElementById('loginPass').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
+function logout(){ isLoggedIn=false; closeAdmin(); }
+function changePassword(){
+  const u=document.getElementById('newUser').value.trim();
+  const p=document.getElementById('newPass').value;
+  if(!u||!p){showToast('ກະລຸນາປ້ອນ username ແລະ password');return;}
+  DB.settings.username=u; DB.settings.password=p;
+  pushDB(); showToast('✅ ປ່ຽນລະຫັດສຳເລັດ');
+}
+
+// ============================================================
+// ADMIN PANEL
+// ============================================================
+function openAdmin(){
+  document.getElementById('adminPanel').classList.add('open');
+  renderDashboard(); renderAdminMenu(); renderOrdersAdmin(); renderFinance(); loadSettings(); generateQR();
+  updatePendingBadge();
+}
+function closeAdmin(){ document.getElementById('adminPanel').classList.remove('open'); }
+
+function showAdminTab(tab){
+  document.querySelectorAll('.admin-section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.admin-tab').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+tab).classList.add('active');
+  event.target.classList.add('active');
+  if(tab==='dashboard') renderDashboard();
+  if(tab==='qr') generateQR();
+  if(tab==='finance') renderFinance();
+  if(tab==='orders'){ renderOrdersAdmin(); updatePendingBadge(); }
+}
+
+function renderDashboard(){
+  const today=new Date().toDateString();
+  const todayOrders=DB.orders.filter(o=>new Date(o.time).toDateString()===today);
+  const totalRevenue=DB.orders.filter(o=>o.status==='done').reduce((s,o)=>s+o.total,0);
+  const todayRevenue=todayOrders.filter(o=>o.status==='done').reduce((s,o)=>s+o.total,0);
+  const pendingOrders=DB.orders.filter(o=>o.status==='pending').length;
+  document.getElementById('dashStats').innerHTML=`
+    <div class="stat-card"><div class="stat-num">${DB.orders.length}</div><div class="stat-label">ອໍເດີທັງໝົດ</div></div>
+    <div class="stat-card"><div class="stat-num" style="color:var(--danger)">${pendingOrders}</div><div class="stat-label">⏳ ລໍຖ້າ</div></div>
+    <div class="stat-card"><div class="stat-num">${fmtP(todayRevenue)}</div><div class="stat-label">ລາຍໄດ້ວັນນີ້ (ກີບ)</div></div>
+    <div class="stat-card"><div class="stat-num">${fmtP(totalRevenue)}</div><div class="stat-label">ລາຍໄດ້ທັງໝົດ</div></div>`;
+  const days=[];
+  for(let i=6;i>=0;i--){ const d=new Date();d.setDate(d.getDate()-i); const ds=d.toDateString(); const rev=DB.orders.filter(o=>new Date(o.time).toDateString()===ds&&o.status==='done').reduce((s,o)=>s+o.total,0); days.push({label:d.toLocaleDateString('lo',{weekday:'short'}),rev}); }
+  const maxRev=Math.max(...days.map(d=>d.rev),1);
+  document.getElementById('revenueChart').innerHTML=days.map(d=>`<div class="bar" style="height:${Math.round((d.rev/maxRev)*100)}%"><span class="bar-val">${d.rev>0?fmtP(d.rev):''}</span><span class="bar-label">${d.label}</span></div>`).join('');
+  const recent=[...DB.orders].reverse().slice(0,8);
+  document.getElementById('recentOrdersTable').innerHTML=`<table class="orders-table"><thead><tr><th>#</th><th>ໂຕ໊ະ</th><th>ຍອດ</th><th>ສະຖານະ</th><th>ຈັດການ</th></tr></thead><tbody>
+  ${recent.map(o=>`<tr id="orow-${o.id}"><td>#${o.id}</td><td>${o.table}</td><td style="font-weight:700;color:var(--primary)">${fmtP(o.total)} ກີບ</td>
+  <td><span class="badge ${o.status==='done'?'badge-available':'badge-unavailable'}">${o.status==='done'?'✅':'⏳'}</span></td>
+  <td>${o.status==='pending'?`<button class="btn btn-success btn-sm" onclick="markDone(${o.id})">✅</button>`:'—'}</td></tr>`).join('')}</tbody></table>`;
+  updatePendingBadge();
+}
+
+// MENU ADMIN
+let editingMenuImg='';
+function renderAdminMenu(){
+  const q=(document.getElementById('menuSearch')||{value:''}).value.toLowerCase();
+  const list=DB.menu.filter(m=>!q||m.nameLo.includes(q)||m.nameEn.toLowerCase().includes(q));
+  document.getElementById('adminMenuList').innerHTML=list.map(m=>`
+    <div class="menu-admin-item">
+      <div style="width:60px;height:60px;border-radius:8px;overflow:hidden;flex-shrink:0;background:var(--primary-light);display:flex;align-items:center;justify-content:center;font-size:24px">
+        ${m.img?`<img src="${m.img}" style="width:100%;height:100%;object-fit:cover">`:`${catEmoji(m.category)}`}
+      </div>
+      <div class="info">
+        <div class="cat">${catName(m.category)}</div>
+        <div class="name">${m.nameLo}</div>
+        <div class="price">${fmtP(m.price)} ກີບ</div>
+        <span class="badge ${m.status==='available'?'badge-available':'badge-unavailable'}">${m.status==='available'?'✅ ມີ':'❌ ໝົດ'}</span>
+      </div>
+      <div class="actions">
+        <button class="btn btn-secondary btn-sm" onclick="editMenu(${m.id})">✏️</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteMenu(${m.id})">🗑</button>
+      </div>
+    </div>`).join('');
+}
+function catEmoji(c){return{beer:'🍺',food:'🍖',snack:'🍿',softdrink:'🥤',whiskey:'🥃',special:'⭐'}[c]||'🍽';}
+function clearMenuForm(){
+  document.getElementById('editMenuId').value='';
+  ['mNameLo','mNameEn','mNameZh','mPrice','mDescLo','mDescEn','mDescZh'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('mCategory').value='beer';
+  document.getElementById('mStatus').value='available';
+  document.getElementById('mImgPreview').style.display='none';
+  editingMenuImg='';
+}
+function editMenu(id){
+  const m=DB.menu.find(x=>x.id===id); if(!m)return;
+  document.getElementById('editMenuId').value=id;
+  document.getElementById('mNameLo').value=m.nameLo;
+  document.getElementById('mNameEn').value=m.nameEn;
+  document.getElementById('mNameZh').value=m.nameZh;
+  document.getElementById('mPrice').value=m.price;
+  document.getElementById('mDescLo').value=m.descLo||'';
+  document.getElementById('mDescEn').value=m.descEn||'';
+  document.getElementById('mDescZh').value=m.descZh||'';
+  document.getElementById('mCategory').value=m.category;
+  document.getElementById('mStatus').value=m.status;
+  editingMenuImg=m.img||'';
+  if(m.img){const p=document.getElementById('mImgPreview');p.src=m.img;p.style.display='block';}
+  showToast('✏️ ແກ້ໄຂ: '+m.nameLo);
+}
+function saveMenu(){
+  const id=document.getElementById('editMenuId').value;
+  const item={
+    nameLo:document.getElementById('mNameLo').value.trim(),
+    nameEn:document.getElementById('mNameEn').value.trim(),
+    nameZh:document.getElementById('mNameZh').value.trim(),
+    price:parseInt(document.getElementById('mPrice').value)||0,
+    descLo:document.getElementById('mDescLo').value.trim(),
+    descEn:document.getElementById('mDescEn').value.trim(),
+    descZh:document.getElementById('mDescZh').value.trim(),
+    category:document.getElementById('mCategory').value,
+    status:document.getElementById('mStatus').value,
+    img:editingMenuImg
+  };
+  if(!item.nameLo){showToast('⚠️ ກະລຸນາຂຽນຊື່ເມນູ');return;}
+  if(!item.price){showToast('⚠️ ກະລຸນາໃສ່ລາຄາ');return;}
+  if(id){ const idx=DB.menu.findIndex(x=>x.id==id); if(idx>-1) DB.menu[idx]={...DB.menu[idx],...item}; }
+  else { item.id=DB.nextMenuId++; DB.menu.push(item); }
+  pushDB(); clearMenuForm(); renderAdminMenu(); renderCustomerMenu();
+  showToast('✅ ບັນທຶກເມນູ + Sync ສຳເລັດ');
+}
+function deleteMenu(id){
+  if(!confirm('ລຶບເມນູ?'))return;
+  DB.menu=DB.menu.filter(x=>x.id!==id);
+  pushDB(); renderAdminMenu(); renderCustomerMenu();
+  showToast('🗑 ລຶບ + Sync ສຳເລັດ');
+}
+function previewMenuImg(input){
+  const file=input.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    editingMenuImg=e.target.result;
+    const p=document.getElementById('mImgPreview');p.src=e.target.result;p.style.display='block';
+  };
+  reader.readAsDataURL(file);
+}
+
+// ORDERS ADMIN
+function renderOrdersAdmin(){
+  const filter=(document.getElementById('orderFilter')||{value:'all'}).value;
+  const orders=filter==='all'?DB.orders:DB.orders.filter(o=>o.status===filter);
+  document.getElementById('ordersBody').innerHTML=[...orders].reverse().map(o=>`
+    <tr id="orow-${o.id}" ${o.status==='pending'?'class="order-row-new"':''}>
+      <td>#${o.id}</td>
+      <td>ໂຕ໊ະ ${o.table}</td>
+      <td style="max-width:180px;font-size:12px">${o.items.map(i=>i.nameLo+'×'+i.qty).join(', ')}</td>
+      <td style="font-weight:700;color:var(--primary)">${fmtP(o.total)} ກີບ</td>
+      <td style="font-size:11px">${new Date(o.time).toLocaleString('lo')}</td>
+      <td><span class="badge ${o.status==='done'?'badge-available':'badge-unavailable'}">${o.status==='done'?'✅ ສຳເລັດ':'⏳ ລໍຖ້າ'}</span></td>
+      <td style="display:flex;gap:4px;flex-wrap:wrap">
+        ${o.status==='pending'?`<button class="btn btn-success btn-sm" onclick="markDone(${o.id})">✅ ສຳເລັດ</button>`:''}
+        <button class="btn btn-secondary btn-sm" onclick="printOrder(${o.id})">🖨</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteOrder(${o.id})">🗑</button>
+      </td>
+    </tr>`).join()||'<tr><td colspan="7" style="text-align:center;color:var(--text3);padding:20px">ບໍ່ມີອໍເດີ</td></tr>';
+  updatePendingBadge();
+}
+async function markDone(id){
+  const o=DB.orders.find(x=>x.id===id);
+  if(o){ o.status='done'; await pushDB(); renderOrdersAdmin(); renderDashboard(); showToast('✅ ອໍເດີ #'+id+' ສຳເລັດ'); }
+}
+async function deleteOrder(id){
+  if(!confirm('ລຶບ?'))return;
+  DB.orders=DB.orders.filter(x=>x.id!==id);
+  await pushDB(); renderOrdersAdmin();
+}
+async function clearAllOrders(){
+  DB.orders=[]; DB.nextOrderId=1;
+  await pushDB(); renderOrdersAdmin(); renderDashboard(); showToast('🗑 ລ້າງໝົດ');
+}
+
+// FINANCE
+function renderFinance(){
+  const income=DB.finance.filter(f=>f.type==='income').reduce((s,f)=>s+f.amount,0);
+  const expense=DB.finance.filter(f=>f.type==='expense').reduce((s,f)=>s+f.amount,0);
+  const orderRevenue=DB.orders.filter(o=>o.status==='done').reduce((s,o)=>s+o.total,0);
+  document.getElementById('financeStats').innerHTML=`
+    <div class="stat-card"><div class="stat-num" style="color:var(--success)">${fmtP(income+orderRevenue)}</div><div class="stat-label">💚 ລາຍຮັບລວມ</div></div>
+    <div class="stat-card"><div class="stat-num" style="color:var(--danger)">${fmtP(expense)}</div><div class="stat-label">🔴 ລາຍຈ່າຍ</div></div>
+    <div class="stat-card"><div class="stat-num">${fmtP(income+orderRevenue-expense)}</div><div class="stat-label">💰 ກຳໄລສຸດທິ</div></div>
+    <div class="stat-card"><div class="stat-num">${fmtP(orderRevenue)}</div><div class="stat-label">🧾 ລາຍໄດ້ຈາກອໍເດີ</div></div>`;
+  document.getElementById('financeBody').innerHTML=[...DB.finance].reverse().map(f=>`
+    <tr><td style="font-size:12px">${new Date(f.time).toLocaleString('lo')}</td>
+    <td><span class="badge ${f.type==='income'?'badge-available':'badge-unavailable'}">${f.type==='income'?'💚 ລາຍຮັບ':'🔴 ລາຍຈ່າຍ'}</span></td>
+    <td>${f.desc}</td><td style="font-weight:700">${fmtP(f.amount)} ກີບ</td></tr>`).join()||'<tr><td colspan="4" style="text-align:center;color:var(--text3);padding:20px">ບໍ່ມີຂໍ້ມູນ</td></tr>';
+}
+async function addFinance(){
+  const type=document.getElementById('finType').value;
+  const amount=parseInt(document.getElementById('finAmount').value)||0;
+  const desc=document.getElementById('finDesc').value.trim();
+  if(!amount||!desc){showToast('⚠️ ກະລຸນາກວດຄືນ');return;}
+  DB.finance.push({id:DB.nextFinanceId++,type,amount,desc,time:new Date().toISOString()});
+  document.getElementById('finAmount').value='';
+  document.getElementById('finDesc').value='';
+  await pushDB(); renderFinance(); showToast('✅ ບັນທຶກ + Sync');
+}
+async function clearFinance(){
+  DB.finance=[]; DB.nextFinanceId=1; await pushDB(); renderFinance(); showToast('🗑 ລ້າງ');
+}
+
+// SETTINGS
+function loadSettings(){
+  const s=DB.settings;
+  document.getElementById('sNameLo').value=s.nameLo||'';
+  document.getElementById('sNameEn').value=s.nameEn||'';
+  document.getElementById('sNameZh').value=s.nameZh||'';
+  document.getElementById('sPhone').value=s.phone||'';
+  document.getElementById('sAddress').value=s.address||'';
+  if(s.logo){document.getElementById('logoPreview').src=s.logo;document.getElementById('logoPreview').style.display='block';document.getElementById('logoPlaceholder').style.display='none';}
+}
+async function saveSettings(){
+  DB.settings.nameLo=document.getElementById('sNameLo').value;
+  DB.settings.nameEn=document.getElementById('sNameEn').value;
+  DB.settings.nameZh=document.getElementById('sNameZh').value;
+  DB.settings.phone=document.getElementById('sPhone').value;
+  DB.settings.address=document.getElementById('sAddress').value;
+  await pushDB(); updateShopDisplay(); showToast('✅ ບັນທຶກ + Sync ສຳເລັດ');
+}
+function uploadLogo(input){
+  const file=input.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=async e=>{
+    DB.settings.logo=e.target.result;
+    document.getElementById('logoPreview').src=e.target.result;
+    document.getElementById('logoPreview').style.display='block';
+    document.getElementById('logoPlaceholder').style.display='none';
+    await pushDB(); updateShopDisplay(); showToast('✅ ອັບໂລດ + Sync');
+  };
+  reader.readAsDataURL(file);
+}
+function updateShopDisplay(){
+  const s=DB.settings;
+  const name={lo:s.nameLo,en:s.nameEn,zh:s.nameZh}[currentLang]||s.nameLo;
+  document.getElementById('shopNameDisplay').textContent=name;
+  document.getElementById('shopSubDisplay').textContent='📍 '+s.address;
+  const logoEl=document.getElementById('shopLogoDisplay');
+  if(s.logo) logoEl.innerHTML=`<img src="${s.logo}">`;
+  else logoEl.innerHTML='🍺';
+}
+
+// QR
+function generateQR(){
+  const url=window.location.href.split('#')[0];
+  document.getElementById('qrUrl').textContent=url;
+  const canvas=document.getElementById('qrCanvas');
+  canvas.innerHTML='';
+  try{ new QRCode(canvas,{text:url,width:220,height:220,colorDark:'#1a1a2e',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.H}); }catch(e){}
+}
+function downloadQR(){
+  const canvas=document.querySelector('#qrCanvas canvas')||document.getElementById('qrCanvas');
+  const link=document.createElement('a');link.download='anong-menu-qr.png';
+  link.href=canvas.toDataURL?(canvas.toDataURL()):((canvas.querySelector('img')||{src:''}).src);link.click();
+}
+function shareQR(){
+  const url=window.location.href;
+  if(navigator.share) navigator.share({title:'ອານົງເບຍສົດ ເມນູ',url});
+  else{ navigator.clipboard.writeText(url); showToast('📋 ຄັດລອກ URL ສຳເລັດ'); }
+}
+
+// ============================================================
+// CUSTOMER MENU
+// ============================================================
+let cart=[];
+let modalItem=null, modalQty=1;
+const CATEGORIES=['beer','food','snack','softdrink','whiskey','special'];
+
+function renderCustomerMenu(){
+  updateShopDisplay();
+  const nav=document.getElementById('categoryNav');
+  nav.innerHTML=CATEGORIES.map(c=>{
+    const has=DB.menu.some(m=>m.category===c&&m.status==='available');
+    return has?`<button class="cat-btn" onclick="scrollToCategory('${c}')">${catName(c)}`:''}).join('');
+  const content=document.getElementById('menuContent');
+  content.innerHTML='';
+  CATEGORIES.forEach(cat=>{
+    const items=DB.menu.filter(m=>m.category===cat);
+    if(!items.length)return;
+    const sec=document.createElement('div');
+    sec.className='category-section'; sec.id='cat-'+cat;
+    sec.innerHTML=`<div class="cat-title">${catName(cat)}</div><div class="items-grid">${items.map(renderMenuItem).join('')}</div>`;
+    content.appendChild(sec);
+  });
+  document.getElementById('tableLabel').textContent=t('tableLabel');
+}
+
+function renderMenuItem(m){
+  const inCart=cart.find(c=>c.id===m.id);
+  const qty=inCart?inCart.qty:0;
+  const soldOut=m.status!=='available';
+  return `<div class="menu-item" onclick="openModal(${m.id})">
+    <div class="item-img">
+      ${m.img?`<img src="${m.img}" alt="${menuName(m)}" loading="lazy">`:`<div class="no-img">${catEmoji(m.category)}</div>`}
+      ${soldOut?`<span class="item-badge sold-out">ໝົດ</span>`:qty>0?`<span class="item-badge">×${qty}</span>`:''}
+    </div>
+    <div class="item-body">
+      <div class="item-name">${menuName(m)}</div>
+      <div class="item-desc">${menuDesc(m)||''}</div>
+      <div class="item-footer">
+        <div><div class="item-price">${fmtP(m.price)}</div><div class="item-currency">${t('currency')}</div></div>
+        <button class="add-btn" ${soldOut?'disabled':''} onclick="event.stopPropagation();quickAdd(${m.id})">+</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function quickAdd(id){
+  const m=DB.menu.find(x=>x.id===id);if(!m||m.status!=='available')return;
+  addToCart(m,1);
+}
+function scrollToCategory(cat){
+  const el=document.getElementById('cat-'+cat);
+  if(el) el.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+// CART
+function addToCart(item,qty){
+  const ex=cart.find(c=>c.id===item.id);
+  if(ex) ex.qty+=qty; else cart.push({...item,qty});
+  renderCustomerMenu(); updateCartCount();
+  showToast('✅ '+menuName(item)+' ×'+qty);
+}
+function updateCartCount(){
+  const total=cart.reduce((s,c)=>s+c.qty,0);
+  document.getElementById('cartCount').textContent=total;
+  const badge=document.getElementById('mobileCartBadge');
+  if(badge) badge.textContent=total;
+}
+function openCart(){ document.getElementById('cartOverlay').classList.add('open'); document.getElementById('cartDrawer').classList.add('open'); renderCart(); }
+function closeCart(){ document.getElementById('cartOverlay').classList.remove('open'); document.getElementById('cartDrawer').classList.remove('open'); }
+function renderCart(){
+  document.getElementById('cartTitle').textContent=t('cartTitle');
+  const itemsEl=document.getElementById('cartItems'), footEl=document.getElementById('cartFoot');
+  if(!cart.length){ itemsEl.innerHTML=`<div class="empty-cart"><div class="icon">🛒</div><p>${t('emptyCart')}</p></div>`; footEl.innerHTML=''; return; }
+  itemsEl.innerHTML=cart.map(c=>`
+    <div class="cart-item">
+      <div style="width:56px;height:56px;border-radius:8px;background:var(--primary-light);display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0">
+        ${c.img?`<img src="${c.img}" style="width:100%;height:100%;object-fit:cover;border-radius:8px">`:`${catEmoji(c.category)}`}
+      </div>
+      <div style="flex:1">
+        <div class="ci-name">${menuName(c)}</div>
+        <div class="ci-price">${fmtP(c.price*c.qty)} ${t('currency')}</div>
+        <div class="ci-ctrl">
+          <button onclick="cartQty(${c.id},-1)">−</button>
+          <span class="ci-qty">${c.qty}</span>
+          <button onclick="cartQty(${c.id},1)">+</button>
+          <button onclick="removeFromCart(${c.id})" style="color:var(--danger);font-size:12px;background:none;border:none;cursor:pointer;padding:0 4px">🗑</button>
+        </div>
+      </div>
+    </div>`).join('');
+  const total=cart.reduce((s,c)=>s+c.price*c.qty,0);
+  footEl.innerHTML=`
+    <div class="order-summary">
+      ${cart.map(c=>`<div class="order-row"><span>${menuName(c)} ×${c.qty}</span><span>${fmtP(c.price*c.qty)} ${t('currency')}</span></div>`).join('')}
+      <div class="order-row total"><span>${t('total')}</span><span>${fmtP(total)} ${t('currency')}</span></div>
+    </div>
+    <button class="checkout-btn" onclick="placeOrder()">${t('checkout')}</button>`;
+}
+function cartQty(id,delta){
+  const item=cart.find(c=>c.id===id);if(!item)return;
+  item.qty+=delta;
+  if(item.qty<=0) cart=cart.filter(c=>c.id!==id);
+  renderCart(); updateCartCount(); renderCustomerMenu();
+}
+function removeFromCart(id){ cart=cart.filter(c=>c.id!==id); renderCart(); updateCartCount(); renderCustomerMenu(); }
+
+async function placeOrder(){
+  if(!cart.length)return;
+  const table=document.getElementById('tableNumber').value||'01';
+  const total=cart.reduce((s,c)=>s+c.price*c.qty,0);
+  const order={
+    id:DB.nextOrderId++, table,
+    items:cart.map(c=>({id:c.id,nameLo:c.nameLo,nameEn:c.nameEn,price:c.price,qty:c.qty})),
+    total, time:new Date().toISOString(), status:'pending'
+  };
+  DB.orders.push(order);
+  knownOrderIds.add(order.id);
+  
+  // Save to session for "My Orders"
+  try{ const my=JSON.parse(sessionStorage.getItem('my_orders')||'[]'); my.push(order); sessionStorage.setItem('my_orders',JSON.stringify(my)); }catch(e){}
+  
+  // Push to cloud immediately
+  await pushDB();
+  
+  cart=[]; renderCart(); updateCartCount(); renderCustomerMenu(); closeCart();
+  showOrderSuccess(order);
+}
+
+function showOrderSuccess(order){
+  const overlay=document.createElement('div');
+  overlay.style.cssText='position:fixed;inset:0;top:26px;background:rgba(0,0,0,0.6);z-index:500;display:flex;align-items:center;justify-content:center;padding:20px;';
+  const box=document.createElement('div');
+  box.style.cssText='background:#fff;border-radius:16px;padding:32px 24px;max-width:380px;width:100%;text-align:center;';
+  box.innerHTML=`
+    <div style="font-size:56px;margin-bottom:12px">✅</div>
+    <h2 style="font-size:20px;font-weight:700;color:#1a1a2e;margin-bottom:6px">ສັ່ງສຳເລັດ!</h2>
+    <p style="color:#888;font-size:13px;margin-bottom:4px">Order #${order.id} | ໂຕ໊ະ ${order.table}</p>
+    <p style="color:#c8973a;font-size:12px;margin-bottom:16px">☁ ສົ່ງຂໍ້ມູນໄປຫາ Admin Real-time ແລ້ວ ✅</p>
+    <div style="background:#faf8f4;border-radius:10px;padding:14px;margin-bottom:16px;text-align:left">
+      ${order.items.map(i=>`<div style="display:flex;justify-content:space-between;padding:4px 0;font-size:13px"><span>${i.nameLo} ×${i.qty}</span><span style="font-weight:600;color:#c8973a">${fmtP(i.price*i.qty)} ກີບ</span></div>`).join('')}
+      <div style="display:flex;justify-content:space-between;padding:8px 0 0;font-size:15px;font-weight:700;border-top:1px solid #e8e0d0;margin-top:6px;color:#c8973a"><span>ຍອດລວມ</span><span>${fmtP(order.total)} ກີບ</span></div>
+    </div>
+    <p style="font-size:12px;color:#aaa;margin-bottom:18px">ກະລຸນາລໍຖ້າ ທາງຮ້ານຈະຮີບຈັດໃຫ້ທ່ານ 🙏</p>
+    <button onclick="this.closest('[style]').remove()" style="width:100%;padding:13px;background:#c8973a;color:#fff;border:none;border-radius:10px;font-size:15px;font-family:inherit;font-weight:700;cursor:pointer">ຕົກລົງ / OK</button>
+    <button onclick="openMyOrders();this.closest('[style]').remove()" style="width:100%;padding:10px;background:transparent;color:#888;border:none;font-size:13px;cursor:pointer;margin-top:6px">📋 ເບິ່ງລາຍການ</button>`;
+  overlay.appendChild(box);
+  overlay.addEventListener('click', e => { if(e.target===overlay) overlay.remove(); });
+  document.body.appendChild(overlay);
+}
+
+// MODAL
+function openModal(id){
+  const m=DB.menu.find(x=>x.id===id);if(!m)return;
+  modalItem=m; modalQty=1;
+  document.getElementById('modalName').textContent=menuName(m);
+  document.getElementById('modalDesc').textContent=menuDesc(m)||'';
+  document.getElementById('modalPrice').textContent=fmtP(m.price)+' '+t('currency');
+  document.getElementById('modalQtyNum').textContent=1;
+  document.getElementById('modalAddBtn').textContent=t('addCart');
+  document.getElementById('modalAddBtn').disabled=m.status!=='available';
+  document.getElementById('modalImgArea').innerHTML=m.img
+    ?`<img class="modal-img" src="${m.img}">`
+    :`<div class="modal-img-placeholder">${catEmoji(m.category)}</div>`;
+  document.getElementById('itemModal').classList.add('open');
+}
+function closeModal(){ document.getElementById('itemModal').classList.remove('open'); modalItem=null; }
+function modalQtyChange(d){ modalQty=Math.max(1,modalQty+d); document.getElementById('modalQtyNum').textContent=modalQty; }
+function addFromModal(){ if(!modalItem)return; addToCart(modalItem,modalQty); closeModal(); }
+
+// ============================================================
+// ADMIN NOTIFICATIONS - Real-time alert on new orders
+// ============================================================
+function showAdminNewOrderAlert(order){
+  const ex=document.getElementById('adminOrderAlert');if(ex)ex.remove();
+  const alert=document.createElement('div');
+  alert.id='adminOrderAlert';
+  alert.style.cssText='position:fixed;bottom:24px;right:24px;background:#1a1a2e;color:#fff;border-radius:14px;padding:16px 20px;z-index:99999;max-width:320px;box-shadow:0 8px 32px rgba(0,0,0,0.4);border-left:4px solid #c8973a;animation:slideInRight 0.4s ease';
+  alert.innerHTML=`
+    <style>@keyframes slideInRight{from{transform:translateX(120%);opacity:0}to{transform:translateX(0);opacity:1}}</style>
+    <div style="display:flex;align-items:flex-start;gap:12px">
+      <span style="font-size:28px">🔔</span>
+      <div style="flex:1">
+        <div style="font-weight:700;font-size:14px;color:#c8973a;margin-bottom:4px">ມີອໍເດີໃໝ່! (Real-time)</div>
+        <div style="font-size:13px;margin-bottom:4px">ໂຕ໊ະ ${order.table} | #${order.id}</div>
+        <div style="font-size:12px;color:rgba(255,255,255,0.7)">${order.items.map(i=>i.nameLo+'×'+i.qty).join(', ')}</div>
+        <div style="font-size:13px;font-weight:700;color:#c8973a;margin-top:4px">${fmtP(order.total)} ກີບ</div>
+      </div>
+      <button onclick="document.getElementById('adminOrderAlert').remove()" style="background:rgba(255,255,255,0.1);border:none;color:#fff;border-radius:50%;width:24px;height:24px;cursor:pointer;font-size:14px;flex-shrink:0">✕</button>
+    </div>
+    <div style="margin-top:10px;display:flex;gap:8px">
+      <button onclick="jumpToOrders();document.getElementById('adminOrderAlert').remove()" style="flex:1;padding:7px;background:#c8973a;color:#fff;border:none;border-radius:8px;font-size:12px;cursor:pointer;font-family:inherit;font-weight:600">📋 ດູອໍເດີ</button>
+      <button onclick="markDone(${order.id});document.getElementById('adminOrderAlert').remove()" style="padding:7px 12px;background:var(--success);color:#fff;border:none;border-radius:8px;font-size:12px;cursor:pointer">✅</button>
+      <button onclick="document.getElementById('adminOrderAlert').remove()" style="padding:7px 12px;background:rgba(255,255,255,0.1);color:#fff;border:none;border-radius:8px;font-size:12px;cursor:pointer">ປິດ</button>
+    </div>`;
+  document.body.appendChild(alert);
+  setTimeout(()=>{ if(alert.parentNode) alert.remove(); }, 10000);
+  // Sound notification
+  try{
+    const ctx=new(window.AudioContext||window.webkitAudioContext)();
+    [880,660,880].forEach((freq,i)=>{
+      const osc=ctx.createOscillator();const gain=ctx.createGain();
+      osc.connect(gain);gain.connect(ctx.destination);
+      osc.frequency.value=freq;
+      gain.gain.setValueAtTime(0.25,ctx.currentTime+i*0.15);
+      gain.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+i*0.15+0.12);
+      osc.start(ctx.currentTime+i*0.15);osc.stop(ctx.currentTime+i*0.15+0.15);
+    });
+  }catch(e){}
+}
+
+function jumpToOrders(){
+  document.querySelectorAll('.admin-section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.admin-tab').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-orders').classList.add('active');
+  document.querySelectorAll('.admin-tab').forEach(b=>{ if(b.textContent.includes('ອໍເດີ')) b.classList.add('active'); });
+  renderOrdersAdmin();
+}
+
+// ============================================================
+// MY ORDERS (Customer view)
+// ============================================================
+function openMyOrders(){
+  const myOrders=JSON.parse(sessionStorage.getItem('my_orders')||'[]');
+  const overlay=document.createElement('div');
+  overlay.id='myOrdersOverlay';
+  overlay.style.cssText='position:fixed;inset:0;top:26px;background:rgba(0,0,0,0.55);z-index:400;display:flex;align-items:flex-end;justify-content:center;';
+  overlay.onclick=e=>{ if(e.target===overlay) overlay.remove(); };
+  const panel=document.createElement('div');
+  panel.style.cssText='background:#fff;border-radius:20px 20px 0 0;width:100%;max-width:500px;max-height:80vh;display:flex;flex-direction:column;';
+  const header=`<div style="padding:18px 20px;border-bottom:1px solid #e8e0d0;display:flex;align-items:center;justify-content:space-between">
+    <h2 style="font-size:17px;font-weight:700">📋 ລາຍການທີ່ສັ່ງ</h2>
+    <button onclick="document.getElementById('myOrdersOverlay').remove()" style="background:#f5f5f5;border:none;border-radius:50%;width:32px;height:32px;cursor:pointer">✕</button>
+  </div>`;
+  const body=myOrders.length===0
+    ?`<div style="text-align:center;padding:48px 20px;color:#aaa"><div style="font-size:48px;margin-bottom:12px">📋</div><p>ຍັງບໍ່ໄດ້ສັ່ງ</p></div>`
+    :`<div style="overflow-y:auto;flex:1;padding:16px">${[...myOrders].reverse().map(o=>{
+        const live=DB.orders.find(x=>x.id===o.id);
+        const status=live?live.status:o.status;
+        return `<div style="background:#faf8f4;border-radius:12px;padding:14px;margin-bottom:12px;border:1px solid ${status==='done'?'#d4edda':'#e8e0d0'}">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <span style="font-weight:700">ໂຕ໊ະ ${o.table} | #${o.id}</span>
+            <span style="padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;${status==='done'?'background:#d4edda;color:#2e7d4f':'background:#fff3cd;color:#856404'}">${status==='done'?'✅ ສຳເລັດ':'⏳ ກຳລັງດຳເນີນ'}</span>
+          </div>
+          ${o.items.map(i=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>${i.nameLo} ×${i.qty}</span><span style="color:#c8973a;font-weight:600">${fmtP(i.price*i.qty)} ກີບ</span></div>`).join('')}
+          <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700;border-top:1px solid #e8e0d0;margin-top:8px;padding-top:8px"><span>ຍອດ</span><span style="color:#c8973a">${fmtP(o.total)} ກີບ</span></div>
+          <div style="font-size:11px;color:#aaa;margin-top:4px">${new Date(o.time).toLocaleString('lo')}</div>
+        </div>`;
+      }).join('')}</div>`;
+  panel.innerHTML=header+body;
+  overlay.appendChild(panel);
+  document.body.appendChild(overlay);
+}
+
+// ============================================================
+// PRINT
+// ============================================================
+function printOrder(id){
+  const o=DB.orders.find(x=>x.id===id); if(!o)return;
+  const s=DB.settings;
+  const win=window.open('','_blank','width=400,height=600');
+  win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>ໃບບິນ #${o.id}</title>
+  <style>body{font-family:'Noto Sans Lao','Noto Sans',sans-serif;padding:20px;max-width:300px;margin:0 auto;font-size:13px}
+  h2{text-align:center;margin:0}p{margin:4px 0;text-align:center;color:#666;font-size:11px}
+  hr{border:none;border-top:1px dashed #999;margin:10px 0}
+  table{width:100%;border-collapse:collapse}td{padding:4px 0}
+  .r{text-align:right}.total{font-weight:700;font-size:15px;border-top:2px solid #000;padding-top:6px}
+  .footer{text-align:center;margin-top:16px;font-size:11px;color:#999}</style></head>
+  <body><h2>${s.nameLo}</h2><p>${s.address}</p><p>${s.phone}</p><hr>
+  <p style="text-align:left">ໂຕ໊ະ: <b>${o.table}</b> | #${o.id}</p>
+  <p style="text-align:left">${new Date(o.time).toLocaleString('lo')}</p><hr>
+  <table><tbody>${o.items.map(i=>`<tr><td>${i.nameLo}</td><td class="r">×${i.qty}</td><td class="r">${fmtP(i.price*i.qty)}</td></tr>`).join('')}</tbody></table><hr>
+  <table><tr><td class="total">ຍອດລວມ</td><td class="total r">${fmtP(o.total)} ກີບ</td></tr></table>
+  <div class="footer"><p>ຂອບໃຈທີ່ໃຊ້ບໍລິການ 🙏</p></div>
+  <script>window.print();setTimeout(()=>window.close(),1000)<\/script></body></html>`);
+}
+function printAllOrders(){
+  const win=window.open('','_blank');const s=DB.settings;
+  win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>ລາຍການອໍເດີ</title>
+  <style>body{font-family:'Noto Sans Lao','Noto Sans',sans-serif;padding:20px;font-size:12px}
+  table{width:100%;border-collapse:collapse}th,td{border:1px solid #ddd;padding:6px 10px;text-align:left}th{background:#1a1a2e;color:#fff}</style></head>
+  <body><h2>${s.nameLo} - ລາຍການອໍເດີ</h2><p>${new Date().toLocaleString('lo')}</p>
+  <table><thead><tr><th>#</th><th>ໂຕ໊ະ</th><th>ລາຍການ</th><th>ຍອດ</th><th>ເວລາ</th><th>ສະຖານະ</th></tr></thead>
+  <tbody>${[...DB.orders].reverse().map(o=>`<tr><td>${o.id}</td><td>${o.table}</td><td>${o.items.map(i=>i.nameLo+'×'+i.qty).join(', ')}</td><td>${fmtP(o.total)} ກີບ</td><td>${new Date(o.time).toLocaleString('lo')}</td><td>${o.status==='done'?'✅':'⏳'}</td></tr>`).join('')}</tbody>
+  </table><script>window.print()<\/script></body></html>`);
+}
+function exportData(){
+  const blob=new Blob([JSON.stringify(DB,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='anong_db_'+new Date().toISOString().slice(0,10)+'.json';a.click();
+}
+
+// ============================================================
+// UTILS
+// ============================================================
+function fmtP(n){ return Number(n).toLocaleString('lo-LA'); }
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(t._timer); t._timer=setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+initDB();
+
+</script>
+</body>
+</html>
